@@ -1,0 +1,329 @@
+[26/06/03 1:59 AM] Ahmed goldn: <!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دەفتەری قەرز</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+</head>
+
+<body class="bg-gray-100 p-4">
+
+<div class="max-w-5xl mx-auto">
+
+<div class="bg-white p-6 rounded-2xl shadow mb-6">
+<h2 class="text-xl font-bold mb-4">تۆمارکردنی قەرز</h2>
+
+<form id="debtForm" class="space-y-3">
+
+<input
+type="text"
+id="name"
+list="customerList"
+placeholder="ناوی کڕیار"
+class="w-full border p-2 rounded"
+required>
+
+<datalist id="customerList"></datalist>
+
+<div class="grid grid-cols-2 gap-2">
+
+<input
+type="number"
+id="liters"
+placeholder="لێتر"
+class="border p-2 rounded"
+oninput="calc()"
+required>
+
+<input
+type="number"
+id="price"
+placeholder="نرخی یەک لێتر"
+class="border p-2 rounded"
+oninput="calc()"
+required>
+
+</div>
+
+<input
+type="number"
+id="total"
+placeholder="کۆی پارە"
+readonly
+class="w-full border p-2 rounded bg-gray-100">
+
+<input
+type="text"
+id="note"
+placeholder="تێبینی"
+class="w-full border p-2 rounded">
+
+<button
+type="submit"
+class="w-full bg-blue-600 text-white p-2 rounded">
+تۆمارکردن
+</button>
+
+</form>
+</div>
+
+<div class="bg-white p-6 rounded-2xl shadow mb-6">
+
+<h2 class="font-bold text-green-700 mb-4">
+وەرگرتنەوەی پارە
+</h2>
+
+<select
+id="paySelect"
+class="w-full border p-2 rounded mb-3">
+</select>
+
+<input
+type="number"
+id="payAmount"
+placeholder="بڕی پارە"
+class="w-full border p-2 rounded mb-3">
+
+<button
+type="button"
+onclick="payDebt()"
+class="w-full bg-green-600 text-white p-2 rounded">
+وەرگرتنەوە
+</button>
+
+</div>
+
+<div class="bg-white p-6 rounded-2xl shadow overflow-x-auto">
+
+<table class="w-full text-right">
+
+<thead>
+<tr class="bg-gray-100">
+<th class="p-2">ناو</th>
+<th class="p-2">کۆی لێتر</th>
+<th class="p-2">قەرزی ماوە</th>
+<th class="p-2">PDF</th>
+</tr>
+</thead>
+
+<tbody id="tableBody"></tbody>
+
+</table>
+
+</div>
+
+</div>
+
+<script>
+
+let data = JSON.parse(localStorage.getItem("debtSys")) || [];
+
+function calc() {
+
+const liters =
+parseFloat(document.getElementById("liters").value) || 0;
+
+const price =
+parseFloat(document.getElementById("price").value) || 0;
+
+document.getElementById("total").value =
+liters * price;
+}
+
+function render() {
+
+const body =
+document.getElementById("tableBody");
+
+const list =
+document.getElementById("customerList");
+
+const sel =
+document.getElementById("paySelect");
+
+body.innerHTML = "";
+list.innerHTML = "";
+sel.innerHTML = "";
+
+data.forEach(c => {
+
+const totalLiters =
+c.history.reduce(
+(sum,h)=>sum+(parseFloat(h.liters)||0),
+0
+);
+
+body.innerHTML += `
+<tr>
+<td class="p-2 border-b">${c.name}</td>
+<td class="p-2 border-b">${totalLiters}</td>
+<td class="p-2 border-b font-bold">${c.debt.toLocaleString()}</td>
+<td class="p-2 border-b">
+<button
+onclick="downloadPDF('${c.name}')"
+class="text-blue-600 underline">
+PDF
+</button>
+</td>
+</tr>
+`;
+
+list.innerHTML += `
+<option value="${c.name}">
+`;
+
+sel.innerHTML += `
+<option value="${c.name}">
+${c.name}
+</option>
+`;
+
+});
+
+}
+
+document.getElementById("debtForm").addEventListener("submit", function(e){
+
+e.preventDefault();
+
+const name =
+document.getElementById("name").value.trim();
+
+const liters =
+parseFloat(document.getElementById("liters").value) || 0;
+
+const price =
+parseFloat(document.getElementById("price").value) || 0;
+
+const total =
+liters * price;
+
+const note =
+document.getElementById("note").value;
+
+const entry = {
+
+date: new Date().toLocaleDateString(),
+liters,
+price,
+total,
+note
+
+};
+
+let customer =
+data.find(x => x.name === name);
+
+if(customer){
+
+customer.debt += total;
+customer.history.push(entry);
+
+}else{
+
+data.push({
+
+name,
+debt: total,
+history: [entry]
+
+});
+
+}
+
+localStorage.setItem(
+"debtSys",
+JSON.stringify(data)
+);
+
+render();
+
+this.reset();
+
+document.getElementById("total").value = "";
+
+});
+
+function payDebt(){
+
+const name =
+document.getElementById("paySelect").value;
+[26/06/03 1:59 AM] Ahmed goldn: const amount =
+parseFloat(document.getElementById("payAmount").value);
+
+let customer =
+data.find(x => x.name === name);
+
+if(customer && amount > 0){
+
+customer.debt =
+Math.max(0, customer.debt - amount);
+
+customer.history.push({
+
+date: new Date().toLocaleDateString(),
+liters: 0,
+price: 0,
+total: -amount,
+note: "وەرگرتنەوەی پارە"
+
+});
+
+localStorage.setItem(
+"debtSys",
+JSON.stringify(data)
+);
+
+render();
+
+document.getElementById("payAmount").value = "";
+
+}
+
+}
+
+function downloadPDF(name){
+
+const customer =
+data.find(x => x.name === name);
+
+if(!customer) return;
+
+const { jsPDF } = window.jspdf;
+
+const doc = new jsPDF();
+
+const rows = customer.history.map(h => [
+
+h.date,
+h.liters,
+h.price,
+h.total,
+h.note
+
+]);
+
+doc.text("Debt Report",14,15);
+
+doc.autoTable({
+
+head:[["Date","Liters","Price","Total","Note"]],
+body:rows,
+startY:25
+
+});
+
+doc.save(name + ".pdf");
+
+}
+
+render();
+
+</script>
+
+</body>
+</html>
